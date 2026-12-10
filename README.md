@@ -1,80 +1,134 @@
-# StreamFlow - Event Streaming Platform
+# StreamFlow — Distributed Event Streaming Platform
 
-A high-performance, distributed event streaming platform inspired by Apache Kafka, built from scratch in Java.
+**StreamFlow** is a Kafka-inspired event streaming platform developed in Java. It explores how distributed messaging systems handle message storage, network communication, producers, consumers, and event processing.
 
-## 🚀 Features
+The project focuses on understanding the internal design of an event streaming system through practical implementation.
 
-### Core Capabilities
-- **Persistent Storage**: Append-only commit log with memory-mapped indexes
-- **High Throughput**: Batch processing and zero-copy transfers
-- **Fault Tolerance**: Leader-follower replication with ISR (In-Sync Replicas)
-- **Scalability**: Partitioned topics for parallel processing
-- **Consumer Groups**: Automatic load balancing and rebalancing
-- **REST API**: Spring Boot admin API with Prometheus metrics
-- **Docker Support**: Complete Docker Compose setup with monitoring
+## Key Features
 
-### Performance Optimizations
-- Memory-mapped file I/O for fast reads
-- Zero-copy transfers using `FileChannel.transferTo()`
-- Message batching for reduced network overhead
-- GZIP compression support
-- Sparse indexing for efficient offset lookups
+### Message Storage
+- Append-only log-based message storage.
+- Topic and partition organization.
+- Offset-based message retrieval.
+- Sparse indexing for message lookup.
+- Memory-mapped file I/O.
 
-## 📁 Project Structure
+### Networking
+- TCP-based broker communication using Netty.
+- Binary message protocol.
+- Producer and consumer client components.
+- Message batching to reduce network overhead.
+- GZIP compression support.
 
+### Consumer Groups
+- Consumer group coordination components.
+- Partition assignment and message consumption.
+- Offset management and commits.
+- Initial support for consumer coordination and rebalancing.
+
+### Administration and Monitoring
+- Spring Boot-based REST API.
+- Topic and broker management endpoints.
+- Broker health information.
+- Prometheus metrics integration.
+- Grafana monitoring configuration.
+
+### Containerization
+- Dockerfiles for application components.
+- Docker Compose configuration for running the services and monitoring stack.
+
+## Architecture
+
+```text
+              Producer Applications
+                       |
+                       v
+                StreamFlow Client
+                       |
+                 Netty TCP Layer
+                       |
+                       v
+                StreamFlow Broker
+                       |
+          +------------+------------+
+          |            |            |
+          v            v            v
+       Topics       Consumer     Replication
+     & Partitions    Groups       Components
+          |
+          v
+      Log Storage
+          |
+          v
+    Offset Indexing
+
+                       |
+                       v
+              Spring Boot Admin API
+                       |
+                Prometheus Metrics
+                       |
+                       v
+                   Grafana
 ```
+
+## Technology Stack
+
+| Area | Technology |
+|---|---|
+| Language | Java 17 |
+| Build Tool | Maven |
+| Networking | Netty |
+| Backend API | Spring Boot |
+| Monitoring | Prometheus, Grafana |
+| Storage | File-based append-only logs |
+| Containerization | Docker, Docker Compose |
+| Testing | JUnit / Maven tests |
+
+## Project Structure
+
+```text
 streamflow/
-├── common/              # Shared models and protocol
-│   ├── model/           # Message, metadata
-│   ├── protocol/        # Binary wire protocol
-│   └── compression/     # Compression codecs
-├── broker/              # Broker implementation
-│   ├── storage/         # Log segments, partitions, topics
-│   ├── replication/     # Leader election, ISR, fetchers
-│   ├── coordinator/     # Consumer groups, offsets
-│   └── server/          # Netty TCP server
-├── client/              # Producer/Consumer clients
-│   ├── producer/        # Producer with batching
-│   └── consumer/        # Consumer with offset management
-├── admin/               # Spring Boot REST API
-│   ├── controller/      # REST endpoints
-│   ├── service/         # Business logic
-│   └── dto/             # Data transfer objects
-└── docs/                # Documentation
+├── admin/                  # Spring Boot administration API
+├── broker/                 # Broker implementation
+│   ├── storage/            # Log and partition storage
+│   ├── replication/        # Replication components
+│   ├── coordinator/        # Consumer group coordination
+│   └── server/             # Netty TCP server
+├── client/                 # Producer and consumer clients
+├── common/                 # Shared models and protocols
+├── monitoring/             # Monitoring configuration
+├── docs/                   # Project documentation
+├── Dockerfile.admin
+├── Dockerfile.broker
+├── docker-compose.yml
+├── pom.xml
+└── README.md
 ```
 
-## 🛠️ Building
+## Getting Started
 
 ### Prerequisites
+
 - Java 17 or higher
 - Maven 3.8+
-- Docker (optional, for containerized deployment)
+- Docker and Docker Compose (optional)
 
-### Build All Modules
+### Clone the Repository
+
+```bash
+git clone https://github.com/avishkar-004/streamflow.git
+cd streamflow
+```
+
+### Build the Project
+
 ```bash
 mvn clean install
 ```
 
-### Build Individual Modules
-```bash
-# Broker
-cd broker
-mvn clean package
+### Run the Broker
 
-# Client
-cd client
-mvn clean package
-
-# Admin API
-cd admin
-mvn clean package
-```
-
-## 🎯 Quick Start
-
-### Option 1: Run Locally
-
-#### Start Broker
 ```bash
 java -jar broker/target/streamflow-broker-1.0.0-SNAPSHOT.jar \
   --broker-id 0 \
@@ -83,283 +137,147 @@ java -jar broker/target/streamflow-broker-1.0.0-SNAPSHOT.jar \
   --data-dir ./data
 ```
 
-#### Start Admin API
+### Run the Admin API
+
 ```bash
 java -jar admin/target/streamflow-admin-1.0.0-SNAPSHOT.jar
 ```
 
-Access Swagger UI: http://localhost:8080/api/swagger-ui.html
+Access the Swagger UI:
 
-#### Producer Example
+```text
+http://localhost:8080/api/swagger-ui.html
+```
+
+### Run with Docker Compose
+
+```bash
+docker-compose up -d
+```
+
+To stop the services:
+
+```bash
+docker-compose down
+```
+
+Check the Docker Compose configuration for the services and ports enabled in your environment.
+
+## Producer Example
+
 ```java
-StreamFlowProducer producer = new StreamFlowProducer("localhost", 9092);
+StreamFlowProducer producer =
+    new StreamFlowProducer("localhost", 9092);
+
 producer.connect();
 
-RecordMetadata metadata = producer.send("orders", "user-123", "Order created");
-System.out.println("Sent to offset: " + metadata.offset());
+RecordMetadata metadata =
+    producer.send("orders", "user-123", "Order created");
+
+System.out.println("Message offset: " + metadata.offset());
 
 producer.close();
 ```
 
-#### Consumer Example
+## Consumer Example
+
 ```java
-StreamFlowConsumer consumer = new StreamFlowConsumer("localhost", 9092, "analytics-group");
+StreamFlowConsumer consumer =
+    new StreamFlowConsumer(
+        "localhost",
+        9092,
+        "analytics-group"
+    );
+
 consumer.connect();
 consumer.subscribe("orders", 0);
 
 List<Message> messages = consumer.poll(100);
-for (Message msg : messages) {
-    System.out.println("Received: " + msg.getValue());
+
+for (Message message : messages) {
+    System.out.println("Received: " + message.getValue());
 }
 
 consumer.commitSync();
 consumer.close();
 ```
 
-### Option 2: Run with Docker
+## Administration API
 
-#### Start Complete Stack
+The administration API provides endpoints for managing and inspecting the broker.
+
+Example requests:
+
 ```bash
-docker-compose up -d
-```
-
-This starts:
-- **Broker** on port 9092
-- **Admin API** on port 8080
-- **Prometheus** on port 9090
-- **Grafana** on port 3000
-
-#### Access Services
-- Swagger UI: http://localhost:8080/api/swagger-ui.html
-- Prometheus: http://localhost:9090
-- Grafana: http://localhost:3000 (admin/admin)
-
-#### Stop Stack
-```bash
-docker-compose down
-```
-
-## 📊 REST API
-
-### Topics
-```bash
-# List all topics
+# List topics
 curl http://localhost:8080/api/topics
 
-# Get topic details
-curl http://localhost:8080/api/topics/orders
-
-# Create topic
-curl -X POST http://localhost:8080/api/topics \
-  -H "Content-Type: application/json" \
-  -d '{"name":"orders","partitions":3,"replicationFactor":1}'
-
-# Delete topic
-curl -X DELETE http://localhost:8080/api/topics/orders
-```
-
-### Broker Health
-```bash
-# Health check
+# Check broker health
 curl http://localhost:8080/api/broker/health
 
-# Broker info
+# Get broker information
 curl http://localhost:8080/api/broker/info
-```
 
-### Consumer Groups
-```bash
-# List all consumer groups
-curl http://localhost:8080/api/consumer-groups
-
-# Get consumer group details
-curl http://localhost:8080/api/consumer-groups/analytics-group
-```
-
-### Metrics
-```bash
-# Prometheus metrics
+# View Prometheus metrics
 curl http://localhost:8080/api/actuator/prometheus
 ```
 
-## 🧪 Testing
+## Testing
 
-### Run All Tests
+Run the test suite:
+
 ```bash
 mvn test
 ```
 
-### Run Performance Benchmark
+Run the performance benchmark:
+
 ```bash
 cd client
 mvn test -Dtest=PerformanceBenchmark
 ```
 
-Benchmark tests:
-- Producer throughput (messages/sec)
-- Consumer throughput (messages/sec)
-- End-to-end latency (p50, p95, p99)
-- Batching impact
+Benchmark tests are intended to evaluate producer throughput, consumer throughput, message latency, and batching behavior.
 
-## 📈 Monitoring
+## Current Limitations
 
-### Prometheus Metrics
-Key metrics exposed:
-- `streamflow_topics_total` - Total topics
-- `streamflow_partitions_total` - Total partitions
-- `streamflow_messages_total` - Total messages
-- `streamflow_bytes_total` - Total bytes
-- `streamflow_consumer_groups_total` - Total consumer groups
+StreamFlow is an educational project and is not intended to be a production replacement for Apache Kafka.
 
-### Grafana Dashboards
-Import dashboards from `monitoring/grafana-dashboards/` for:
-- Cluster overview
-- Topic metrics
-- Consumer group lag
-- Broker performance
+Some areas still require further development:
 
-## 🏗️ Architecture
+- Multi-broker replication is not fully implemented.
+- Leader election is basic and does not implement complete Raft consensus.
+- Consumer group information and coordination have partially mocked components.
+- Authentication and authorization are not implemented.
+- Compression support currently focuses on GZIP.
+- Exactly-once message processing is not implemented.
 
-### Storage Layer
-```
-Topic (e.g., "orders")
-├── Partition 0
-│   ├── 00000000000000000000.log    (messages)
-│   ├── 00000000000000000000.index  (offset index)
-│   ├── 00000000000000100000.log
-│   └── 00000000000000100000.index
-├── Partition 1
-└── Partition 2
-```
+## Future Improvements
 
-### Replication
-```
-Partition 0: Leader=Broker0, Followers=[Broker1, Broker2]
-Partition 1: Leader=Broker1, Followers=[Broker0, Broker2]
-Partition 2: Leader=Broker2, Followers=[Broker0, Broker1]
-```
+- Complete multi-broker cluster support.
+- Improve replication and leader election.
+- Implement reliable consumer group rebalancing.
+- Add authentication and authorization.
+- Support message transactions and stronger delivery guarantees.
+- Add schema management and stream processing capabilities.
+- Improve fault-tolerance and integration testing.
 
-### Consumer Groups
-```
-Consumer Group "analytics"
-├── Consumer A → Partitions [0, 1]
-├── Consumer B → Partitions [2, 3]
-└── Consumer C → Partitions [4, 5]
-```
+## Learning Objectives
 
-## 🔧 Configuration
+This project explores:
 
-### Broker Configuration
-```java
-BrokerConfig config = BrokerConfig.builder()
-    .brokerId(0)
-    .host("localhost")
-    .port(9092)
-    .dataDir(new File("/var/streamflow/data"))
-    .defaultPartitions(3)
-    .replicationFactor(1)
-    .segmentSizeBytes(100 * 1024 * 1024)  // 100MB
-    .build();
-```
+- Distributed messaging architectures.
+- TCP networking and asynchronous I/O.
+- Log-based storage systems.
+- Producer-consumer communication.
+- Consumer group coordination.
+- Replication and fault tolerance.
+- Monitoring and service administration.
 
-### Admin API Configuration
-Edit `admin/src/main/resources/application.yml`:
-```yaml
-streamflow:
-  broker:
-    host: localhost
-    port: 9092
+## License
 
-server:
-  port: 8080
-```
-
-## 📚 Documentation
-
-### Complete Documentation Suite
-
-**🎓 Learning Resources**:
-- [Documentation Index](docs/DOCUMENTATION_INDEX.md) - Start here for guided navigation
-- [Learning Guide](docs/LEARNING_GUIDE.md) - Comprehensive educational guide (400+ lines)
-- [Architecture](docs/ARCHITECTURE.md) - System architecture deep dive (600+ lines)
-
-**👨‍💻 For Developers**:
-- [Developer Guide](docs/DEVELOPER_GUIDE.md) - Setup, build, debug (800+ lines)
-- [API Reference](docs/API_REFERENCE.md) - Complete API documentation (800+ lines)
-- [Project Structure](PROJECT_STRUCTURE.md) - Directory layout and organization
-
-**🚢 For Operations**:
-- [Deployment Guide](docs/DEPLOYMENT_GUIDE.md) - Production deployment (700+ lines)
-
-**📋 Phase Documentation**:
-- [Phase 1: Storage Layer](docs/phase1-storage-layer.md)
-- [Phase 2: Network Layer](docs/phase2-network-layer.md)
-- [Phase 3: Consumer Groups](docs/phase3-consumer-groups.md)
-- [Phase 5: Admin API](docs/phase5-admin-api.md)
-
-**📊 Project Status**:
-- [Implementation Complete](IMPLEMENTATION_COMPLETE.md) - Full implementation summary
-- [Project Structure](PROJECT_STRUCTURE.md) - Complete file tree
-
-**Total Documentation**: 11 files, ~4,700 lines
-
-## 🎓 Learning Objectives
-
-This project demonstrates:
-- **Distributed Systems**: Replication, consensus, fault tolerance
-- **Storage Engines**: Log-structured storage, memory-mapped I/O
-- **Network Programming**: Binary protocols, async I/O with Netty
-- **Performance Optimization**: Zero-copy, batching, compression
-- **Microservices**: REST APIs, metrics, monitoring
-
-## 🚧 Current Limitations
-
-- Single-broker mode (multi-broker replication not fully implemented)
-- No authentication/authorization
-- Basic leader election (not full Raft)
-- Consumer group info partially mocked
-- Snappy/LZ4 compression not implemented (GZIP only)
-
-## 🛣️ Future Enhancements
-
-- [ ] Multi-broker cluster support
-- [ ] ZooKeeper/etcd integration for coordination
-- [ ] Transactions and exactly-once semantics
-- [ ] Tiered storage (hot/cold data)
-- [ ] Schema registry
-- [ ] Stream processing (joins, aggregations)
-- [ ] Kafka protocol compatibility
-
-## 🤝 Contributing
-
-This is an educational project. Contributions welcome!
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Add tests
-5. Submit a pull request
-
-## 📄 License
-
-This project is for educational purposes.
-
-## 🙏 Acknowledgments
-
-Inspired by:
-- Apache Kafka
-- Apache Pulsar
-- RabbitMQ
-
-Built with:
-- Java 17
-- Spring Boot 3.2
-- Netty 4.1
-- Lombok
-- Micrometer (Prometheus)
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
 
 ---
 
-**Project Status**: 100% Complete (6/6 Phases)
-
-Built with ❤️ for learning distributed systems
+**Author:** [Avishkar Pawar](https://github.com/avishkar-004)
